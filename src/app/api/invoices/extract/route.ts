@@ -1,0 +1,95 @@
+import { NextResponse } from "next/server";
+import { generateStructuredJson } from "@/lib/llm";
+import { EXTRACTOR_PROMPT_VERSION, INVOICE_EXTRACTOR_SYSTEM_PROMPT } from "@/lib/prompts";
+import { InvoiceExtractionSchema } from "@/lib/schemas";
+
+export const runtime = "nodejs";
+export const maxDuration = 60;
+
+const ALLOWED_TYPES = new Set([
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+]);
+
+const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
+
+export async function POST(req: Request) {
+  try {
+    const formData = await req.formData();
+    const file = formData.get("file");
+
+    if (!(file instanceof File)) {
+      return NextResponse.json(
+        { source: "fallback", reason: "MISSING_FILE", message: "No invoice file uploaded." },
+        { status: 400 },
+      );
+    }
+
+    if (!ALLOWED_TYPES.has(file.type)) {
+      return NextResponse.json(
+        {
+          source: "fallback",
+          reason: "INVALID_TYPE",
+          message: "Supported formats: PDF, PNG, JPEG, WebP.",
+        },
+        { status: 400 },
+      );
+    }
+
+    if (file.size > MAX_BYTES) {
+      return NextResponse.json(
+        {
+          source: "fallback",
+          reason: "FILE_TOO_LARGE",
+          message: "File exceeds 5 MB limit.",
+        },
+        { status: 400 },
+      );
+    }
+
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const dataBase64 = buffer.toString("base64");
+
+    const timeoutMs = Number(process.env.LLM_REQUEST_TIMEOUT_MS_EXTRACTOR ?? 55000);
+    const result = await generateStructuredJson({
+      systemPrompt: INVOICE_EXTRACTOR_SYSTEM_PROMPT,
+      userText: `Extract invoice fields from "${file.name}". Return null for any missing or unreadable field.`,
+      inlineData: {
+        mimeType: file.type,
+        dataBase64,
+      },
+      schema: InvoiceExtractionSchema,
+      timeoutMs,
+      maxRetries: 1,
+    });
+
+    if (!result.ok) {
+      return NextResponse.json(
+        {
+          source: "fallback",
+          reason: result.reason,
+          message: `AI unavailable (${result.message}) — please review or enter details manually.`,
+        },
+        { status: result.reason === "RATE_LIMIT" ? 429 : 503 },
+      );
+    }
+
+    return NextResponse.json({
+      source: "ai",
+      model: result.model,
+      promptVersion: EXTRACTOR_PROMPT_VERSION,
+      extraction: result.data,
+    });
+  } catch {
+    return NextResponse.json(
+      {
+        source: "fallback",
+        reason: "SERVER_ERROR",
+        message: "AI unavailable — please enter details manually.",
+      },
+      { status: 500 },
+    );
+  }
+}
