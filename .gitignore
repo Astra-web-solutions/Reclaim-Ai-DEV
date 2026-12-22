@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+.next/
+out/
+dist/
+coverage/
+
+# Secrets & Env (NEVER commit)
+.env
+.env.*
+!.env.example
+*firebase-adminsdk*.json
+service-account*.json
+
+# Misc / Logs / Reviews
+.DS_Store
+*.log
+.vercel/
+.gemini-reviews/
+*.tsbuildinfo
+
+# Local-only assets, backups & agent config (NEVER commit to public repo)
+dump/
+sample data/
+GEMINI.md
+Reclaim-AI-LARPATHON-Blueprint.pdf
