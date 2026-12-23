@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { FilePlus2, Info, LayoutDashboard, Scale, Settings, ShieldAlert } from "lucide-react";
 import { LEGAL_DISCLAIMER } from "@/engine/constants";
+import { useReclaim } from "@/components/ReclaimProvider";
 
 export function ReclaimLogo({ size = "md" }: { size?: "sm" | "md" }) {
   const box = size === "sm" ? "h-7 w-7" : "h-8 w-8";
@@ -20,16 +21,20 @@ export function ReclaimLogo({ size = "md" }: { size?: "sm" | "md" }) {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { hydrated, state } = useReclaim();
+  const showDemoBanner = hydrated && state.isJudgeMode && pathname !== "/";
 
   return (
     <div className="flex min-h-screen flex-col bg-[#f8fafc]">
       {/* Synthetic data warning bar */}
-      <div className="no-print border-b border-amber-200 bg-amber-50 px-4 py-1.5 text-center text-xs text-amber-900">
-        <span className="inline-flex items-center gap-1.5 font-medium">
-          <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-amber-700" />
-          Synthetic data only during this demo — uploaded invoices are sent to Gemini for extraction.
-        </span>
-      </div>
+      {showDemoBanner && (
+        <div className="no-print border-b border-amber-200 bg-amber-50 px-4 py-1.5 text-center text-xs text-amber-900">
+          <span className="inline-flex items-center gap-1.5 font-medium">
+            <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+            Synthetic data only during this demo — uploaded invoices are sent to Gemini for extraction.
+          </span>
+        </div>
+      )}
 
       {/* Main header — unified Reclaim AI symbol on every page */}
       <header className="no-print sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">

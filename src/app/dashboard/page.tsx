@@ -5,12 +5,14 @@ import Link from "next/link";
 import {
   Check,
   Cog,
+  Download,
   FilePlus2,
   Plus,
   RotateCw,
   Trash2,
   Users,
 } from "lucide-react";
+import { exportCasesToCsv } from "@/engine/csv";
 import { formatDateDisplay, formatInrCompactPaise, formatInrPaise } from "@/engine/format";
 import { ProvenanceBadge, StageBadge } from "@/components/ProvenanceBadge";
 import { useReclaim } from "@/components/ReclaimProvider";
@@ -37,6 +39,7 @@ export default function DashboardPage() {
   const [phone, setPhone] = useState("");
   const [gstin, setGstin] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [liveRbi, setLiveRbi] = useState<RbiRatePayload | null>(null);
 
   useEffect(() => {
@@ -117,6 +120,40 @@ export default function DashboardPage() {
     setShowAddBuyer(false);
   };
 
+  const handleResetDemo = () => {
+    resetDemo();
+    setShowAddBuyer(false);
+    setName("");
+    setEmail("");
+    setPhone("");
+    setGstin("");
+    setFormError(null);
+    setStatusNotice("Workspace reset — all buyers, invoices, payments, and custom settings cleared.");
+    setTimeout(() => setStatusNotice(null), 4000);
+  };
+
+  const handleLoadSample = () => {
+    loadSampleData();
+    setStatusNotice("Loaded Judge Demo Pack: 8 buyers, 12 invoices, 2 partial payments.");
+    setTimeout(() => setStatusNotice(null), 4000);
+  };
+
+  const handleExportCsv = () => {
+    if (cases.length === 0) return;
+    const csv = exportCasesToCsv(cases);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `reclaim-invoices-${asOf}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    setStatusNotice(`Exported all invoices across ${cases.length} buyer(s) to CSV.`);
+    setTimeout(() => setStatusNotice(null), 4000);
+  };
+
   if (!hydrated) {
     return <div className="py-16 text-center text-sm text-[#64748b]">Loading workspace…</div>;
   }
@@ -124,8 +161,8 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div className="space-y-1.5">
+      <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+        <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-[26px] font-semibold leading-tight tracking-tight text-[#0f172a]">
               Recovery Dashboard
@@ -138,16 +175,14 @@ export default function DashboardPage() {
               <Link
                 href="/settings"
                 title={liveRbi.note}
-                className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold transition hover:opacity-85 ${
-                  liveRbi.source === "live"
-                    ? "border-[#a7f3d0] bg-[#ecfdf5] text-[#047857]"
-                    : "border-[#fde68a] bg-[#fffbeb] text-[#92400e]"
-                }`}
+                className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold transition hover:opacity-85 ${liveRbi.source === "live"
+                  ? "border-[#a7f3d0] bg-[#ecfdf5] text-[#047857]"
+                  : "border-[#fde68a] bg-[#fffbeb] text-[#92400e]"
+                  }`}
               >
                 <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    liveRbi.source === "live" ? "bg-[#059669]" : "bg-[#d97706]"
-                  }`}
+                  className={`h-1.5 w-1.5 rounded-full ${liveRbi.source === "live" ? "bg-[#059669]" : "bg-[#d97706]"
+                    }`}
                 />
                 {liveRbi.source === "live"
                   ? `Live RBI ${liveRbi.bankRatePercent}%`
@@ -161,29 +196,54 @@ export default function DashboardPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:flex-nowrap">
           <button
+            type="button"
             onClick={() => setShowAddBuyer((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-md border border-[#cbd5e1] bg-white px-3 py-2 text-[13px] font-medium text-[#0f172a] transition hover:bg-[#f8fafc]"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-[#cbd5e1] bg-white px-3 text-[13px] font-medium text-[#0f172a] transition hover:bg-[#f8fafc]"
           >
-            <Plus className="h-3.5 w-3.5 text-[#334155]" />
+            <Plus className="h-3.5 w-3.5 shrink-0 text-[#334155]" />
             Add Buyer
           </button>
           <button
-            onClick={loadSampleData}
-            className="inline-flex items-center gap-1.5 rounded-md border border-[#cbd5e1] bg-white px-3 py-2 text-[13px] font-medium text-[#0f172a] transition hover:bg-[#f8fafc]"
+            type="button"
+            onClick={handleExportCsv}
+            disabled={cases.length === 0}
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-[#a7f3d0] bg-[#ecfdf5] px-3 text-[13px] font-semibold text-[#047857] transition hover:bg-[#d1fae5] disabled:cursor-not-allowed disabled:opacity-45"
           >
-            <RotateCw className="h-3.5 w-3.5 text-[#334155]" />
+            <Download className="h-3.5 w-3.5 shrink-0" />
+            Export CSV
+          </button>
+          <button
+            type="button"
+            onClick={handleLoadSample}
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-[#cbd5e1] bg-white px-3 text-[13px] font-medium text-[#0f172a] transition hover:bg-[#f8fafc]"
+          >
+            <RotateCw className="h-3.5 w-3.5 shrink-0 text-[#334155]" />
             {state.sampleLoaded ? "Reload Sample Data" : "Load Sample Data"}
           </button>
           <button
-            onClick={resetDemo}
-            className="inline-flex items-center rounded-md border border-[#fecdd3] bg-white px-3 py-2 text-[13px] font-medium text-[#be123c] transition hover:bg-[#fff1f2]"
+            type="button"
+            onClick={handleResetDemo}
+            className="inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-md border border-[#fecdd3] bg-white px-3 text-[13px] font-medium text-[#be123c] transition hover:bg-[#fff1f2]"
           >
             Reset Demo
           </button>
         </div>
       </div>
+
+      {statusNotice && (
+        <div className="flex items-center justify-between rounded-md border border-[#a7f3d0] bg-[#ecfdf5] px-4 py-2 text-[12px] font-medium text-[#047857]">
+          <span>{statusNotice}</span>
+          <button
+            type="button"
+            onClick={() => setStatusNotice(null)}
+            className="ml-3 text-[11px] font-semibold underline hover:opacity-80"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Inline Add Buyer form */}
       {showAddBuyer && (
@@ -248,11 +308,10 @@ export default function DashboardPage() {
           {checklistItems.map((item, idx) => (
             <React.Fragment key={item.label}>
               <div
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1 text-[12px] font-medium ${
-                  item.done
-                    ? "border-[#a7f3d0] bg-[#ecfdf5] text-[#047857]"
-                    : "border-[#e2e8f0] bg-white text-[#334155]"
-                }`}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1 text-[12px] font-medium ${item.done
+                  ? "border-[#a7f3d0] bg-[#ecfdf5] text-[#047857]"
+                  : "border-[#e2e8f0] bg-white text-[#334155]"
+                  }`}
               >
                 {item.done ? (
                   <Check className="h-3 w-3 text-[#059669]" />
@@ -321,151 +380,18 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Vibrant Horizontal Bar Chart: Exposure by Buyer */}
-      {cases.length > 0 && (() => {
-        const sortedByExposure = [...cases]
-          .sort((a, b) => b.totalDuePaise - a.totalDuePaise)
-          .slice(0, 6);
-        const maxDue = Math.max(1, ...sortedByExposure.map((c) => c.totalDuePaise));
-        const notDuePrincipal = Math.max(
-          0,
-          cases.reduce(
-            (sum, c) =>
-              c.maxDaysOverdue === 0 ? sum + c.outstandingPrincipalPaise : sum,
-            0,
-          ),
-        );
-
-        return (
-          <section className="rounded-xl border border-[#e2e8f0] bg-white p-5 shadow-xs">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-[14px] font-semibold text-[#0f172a]">
-                  Exposure by Buyer (Principal + Sec 16 Interest)
-                </h2>
-                <p className="text-[12px] text-[#64748b]">
-                  Sorted highest to lowest · Hover any bar for exact breakdown
-                </p>
-              </div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#e2e8f0] bg-[#f8fafc] px-3 py-1 text-[11px]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#059669]" />
-                <span className="font-medium text-[#475569]">Total:</span>
-                <span className="font-mono font-semibold text-[#0f172a] tabular-nums">
-                  {formatInrCompactPaise(totals.totalDue)}
-                </span>
-              </div>
-            </div>
-
-            <div className="space-y-3">
-              {sortedByExposure.map((c) => {
-                const isOverdue = c.maxDaysOverdue > 0 && c.outstandingPrincipalPaise > 0;
-                const hasInterest = c.totalInterestPaise > 0;
-                const pPct = Math.max(
-                  c.outstandingPrincipalPaise > 0 ? 2 : 0,
-                  (c.outstandingPrincipalPaise / maxDue) * 100,
-                );
-                const iPct = hasInterest ? Math.max(1.5, (c.totalInterestPaise / maxDue) * 100) : 0;
-
-                return (
-                  <Link
-                    key={c.buyer.id}
-                    href={`/buyer/${c.buyer.id}`}
-                    className="group grid grid-cols-1 items-center gap-2 rounded-lg px-2 py-1.5 transition hover:bg-[#f8fafc] sm:grid-cols-[235px_1fr_130px] sm:gap-4"
-                  >
-                    <div className="min-w-0">
-                      <div className="truncate text-[13px] font-semibold text-[#0f172a] group-hover:text-[#047857]">
-                        {c.buyer.name}
-                      </div>
-                      <span
-                        className={`mt-0.5 inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
-                          isOverdue
-                            ? "bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200"
-                            : "bg-sky-50 text-sky-700 ring-1 ring-inset ring-sky-200"
-                        }`}
-                      >
-                        {isOverdue ? `${c.maxDaysOverdue}d overdue` : "Not due yet"}
-                      </span>
-                    </div>
-
-                    <div
-                      className="flex h-3.5 w-full items-center gap-0.5 overflow-hidden rounded-full bg-[#f1f5f9] p-0.5 ring-1 ring-inset ring-[#e2e8f0]"
-                      title={`${c.buyer.name} — Principal: ${formatInrPaise(
-                        c.outstandingPrincipalPaise,
-                      )} | Sec 16 Interest: ${formatInrPaise(c.totalInterestPaise)}`}
-                    >
-                      {c.outstandingPrincipalPaise > 0 && (
-                        <div
-                          style={{ width: `${pPct}%` }}
-                          className={`h-full rounded-full transition-all duration-300 ${
-                            isOverdue
-                              ? "bg-gradient-to-r from-rose-500 to-orange-400"
-                              : "bg-gradient-to-r from-sky-400 to-indigo-500"
-                          }`}
-                        />
-                      )}
-                      {hasInterest && (
-                        <div
-                          style={{ width: `${iPct}%` }}
-                          className="h-full min-w-[6px] rounded-full bg-emerald-500 transition-all duration-300"
-                        />
-                      )}
-                    </div>
-
-                    <div className="text-left sm:text-right">
-                      <div className="font-mono text-[13px] font-semibold text-[#0f172a] tabular-nums">
-                        {formatInrCompactPaise(c.totalDuePaise)}
-                      </div>
-                      {hasInterest ? (
-                        <div className="font-mono text-[10px] font-medium text-[#059669] tabular-nums">
-                          +{formatInrPaise(c.totalInterestPaise)} int.
-                        </div>
-                      ) : (
-                        <div className="font-mono text-[10px] text-[#94a3b8]">No interest</div>
-                      )}
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-
-            <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[#f1f5f9] pt-3 text-[11px] text-[#475569]">
-              <span className="inline-flex items-center gap-2">
-                <span className="h-2.5 w-4 rounded-full bg-gradient-to-r from-rose-500 to-orange-400" />
-                <span>Overdue principal</span>
-                <strong className="font-mono text-[#0f172a] tabular-nums">
-                  {formatInrCompactPaise(totals.overduePrincipal)}
-                </strong>
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <span className="h-2.5 w-4 rounded-full bg-gradient-to-r from-sky-400 to-indigo-500" />
-                <span>Not due principal</span>
-                <strong className="font-mono text-[#0f172a] tabular-nums">
-                  {formatInrCompactPaise(notDuePrincipal)}
-                </strong>
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <span className="h-2.5 w-4 rounded-full bg-emerald-500" />
-                <span>Sec 16 interest</span>
-                <strong className="font-mono text-[#047857] tabular-nums">
-                  {formatInrPaise(totals.totalInterest)}
-                </strong>
-              </span>
-            </div>
-          </section>
-        );
-      })()}
-
       {/* Ranked Priority List */}
       {cases.length === 0 ? (
         <div className="rounded-lg border border-dashed border-[#cbd5e1] bg-white px-6 py-12 text-center">
           <Users className="mx-auto h-8 w-8 text-[#94a3b8]" />
           <h2 className="mt-3 text-[16px] font-semibold text-[#0f172a]">Your workspace is empty</h2>
           <p className="mt-1 text-[13px] text-[#64748b]">
-            Load the 5 verified sample invoices to run the live engine, or add your own buyer and upload a PDF.
+            Load the 12 synthetic sample invoices across 8 buyers to run the live engine, or add your own buyer and upload a PDF.
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-3">
             <button
-              onClick={loadSampleData}
+              type="button"
+              onClick={handleLoadSample}
               className="inline-flex items-center gap-2 rounded-md bg-[#059669] px-4 py-2.5 text-[13px] font-semibold text-white hover:bg-[#047857]"
             >
               <RotateCw className="h-4 w-4" />
