@@ -3,6 +3,7 @@ import {
   buildMsefcCaseMarkdown,
   computeBuyerCase,
   computeNextFyEnd,
+  exportCasesToCsv,
   parseInvoicesCsv,
   type Buyer,
   type Invoice,
@@ -121,5 +122,19 @@ describe("Offline CSV Invoice Loader", () => {
     expect(parsed.rejected).toHaveLength(3);
     expect(parsed.rejectedCsv).toContain("Duplicate invoice_number");
     expect(parsed.rejectedCsv).toContain("'=HYPERLINK(bad)");
+  });
+
+  it("exports all buyer invoices with live engine totals and formula escaping", () => {
+    const evilBuyer: Buyer = { ...buyer, name: "=SUM(1,1)" };
+    const inv = makeInv("i1", "INV-99", "2026-08-01", 100_000);
+    const res = computeBuyerCase(evilBuyer, [inv], [], profile, "2026-12-22");
+    const csv = exportCasesToCsv([res]);
+    const rows = csv.split("\n");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toContain("invoice_number");
+    expect(rows[0]).toContain("sec16_interest_rupees");
+    expect(rows[1]).toContain("\"'=SUM(1,1)\"");
+    expect(rows[1]).toContain("INV-99");
+    expect(rows[1]).toContain("100000.00");
   });
 });

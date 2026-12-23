@@ -1,5 +1,5 @@
 import { isValidIsoDate } from "./dates";
-import type { IsoDate, Paise } from "./types";
+import type { BuyerCaseResult, IsoDate, Paise } from "./types";
 
 export const CSV_MAX_BYTES = 2 * 1024 * 1024; // 2 MB
 export const CSV_MAX_ROWS = 2000;
@@ -244,4 +244,76 @@ export function parseInvoicesCsv(csvText: string): CsvImportResult {
     rejected,
     rejectedCsv: rejected.length > 0 ? buildRejectedCsv(rejected, headers) : "",
   };
+}
+
+/**
+ * Pure deterministic CSV exporter for all buyers' invoices with live engine calculations.
+ * Escapes spreadsheet formula injection (=, +, -, @) on all string cells.
+ */
+export function exportCasesToCsv(cases: BuyerCaseResult[]): string {
+  const headers = [
+    "buyer_name",
+    "buyer_email",
+    "buyer_phone",
+    "buyer_gstin",
+    "invoice_number",
+    "status",
+    "provenance",
+    "invoice_date",
+    "delivery_date",
+    "acceptance_date",
+    "base_source",
+    "has_written_agreement",
+    "agreed_credit_days",
+    "credit_days_applied",
+    "appointed_due_date",
+    "days_overdue",
+    "principal_rupees",
+    "paid_rupees",
+    "outstanding_principal_rupees",
+    "sec16_interest_rupees",
+    "total_due_rupees",
+    "exposure_43bh_flag",
+    "buyer_stage",
+    "buyer_priority_score",
+    "as_of_date",
+  ];
+
+  const fmtRupees = (paise: number) => (paise / 100).toFixed(2);
+  const lines = [headers.map(escapeCsvCell).join(",")];
+
+  for (const c of cases) {
+    for (const inv of c.invoices) {
+      const row = [
+        c.buyer.name,
+        c.buyer.email,
+        c.buyer.phone,
+        c.buyer.gstin ?? "",
+        inv.invoice.invoiceNumber,
+        inv.invoice.status,
+        inv.invoice.provenance,
+        inv.invoice.invoiceDate,
+        inv.invoice.deliveryDate ?? "",
+        inv.invoice.acceptanceDate ?? "",
+        inv.clock.value.baseSource,
+        inv.invoice.hasWrittenAgreement ? "true" : "false",
+        inv.invoice.agreedCreditDays !== null ? String(inv.invoice.agreedCreditDays) : "",
+        String(inv.clock.value.creditDaysApplied),
+        inv.clock.value.appointedDueDate,
+        String(inv.clock.value.daysOverdue),
+        fmtRupees(inv.invoice.principalPaise),
+        fmtRupees(inv.interest.value.totalPaidPaise),
+        fmtRupees(inv.interest.value.principalRemainingPaise),
+        fmtRupees(inv.interest.value.interestPaise),
+        fmtRupees(inv.interest.value.totalDuePaise),
+        inv.exposure43Bh.value ? "true" : "false",
+        c.stageLabel,
+        String(c.priorityScore),
+        c.asOf,
+      ];
+      lines.push(row.map(escapeCsvCell).join(","));
+    }
+  }
+
+  return lines.join("\n");
 }
