@@ -31,7 +31,7 @@ export interface ReclaimState {
 }
 
 const STORAGE_VERSION = 1;
-const STORAGE_KEY = "reclaim_ai_mvp_state_v2";
+const STORAGE_KEY = "reclaim_ai_mvp_state_v3";
 
 export function migrateState(raw: unknown): ReclaimState {
   if (!raw || typeof raw !== "object") return createEmptyState(false);
@@ -106,6 +106,8 @@ export function clearState(): ReclaimState {
   if (typeof window !== "undefined") {
     try {
       window.localStorage.removeItem(STORAGE_KEY);
+      window.localStorage.removeItem("reclaim_ai_mvp_state_v2");
+      window.localStorage.removeItem("reclaim_ai_mvp_state_v1");
     } catch {
       // Ignore
     }
@@ -119,8 +121,12 @@ export function mergeSampleData(current: ReclaimState): ReclaimState {
   const seedInvoiceIds = new Set(seed.invoices.map((i) => i.id));
   const seedPaymentIds = new Set(seed.payments.map((p) => p.id));
 
-  // Remove legacy sample/pdf seed records AND dedupe current seed IDs so reloading never duplicates rows
-  const isLegacySeed = (id: string) => id.startsWith("sample-") || id.startsWith("pdf-");
+  // Remove legacy sample/pdf/syn/demo seed records AND dedupe current seed IDs so reloading never duplicates rows
+  const isLegacySeed = (id: string) =>
+    id.startsWith("sample-") ||
+    id.startsWith("pdf-") ||
+    id.startsWith("syn-") ||
+    id.startsWith("demo-");
   const nonSampleBuyers = current.buyers.filter(
     (b) => b.provenance !== "sample" && !isLegacySeed(b.id) && !seedBuyerIds.has(b.id),
   );
