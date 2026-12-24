@@ -121,20 +121,15 @@ export function mergeSampleData(current: ReclaimState): ReclaimState {
   const seedInvoiceIds = new Set(seed.invoices.map((i) => i.id));
   const seedPaymentIds = new Set(seed.payments.map((p) => p.id));
 
-  // Remove legacy sample/pdf/syn/demo seed records AND dedupe current seed IDs so reloading never duplicates rows
-  const isLegacySeed = (id: string) =>
-    id.startsWith("sample-") ||
-    id.startsWith("pdf-") ||
-    id.startsWith("syn-") ||
-    id.startsWith("demo-");
+  // Dedupe sample records strictly by provenance or exact current seed IDs (never arbitrary prefixes)
   const nonSampleBuyers = current.buyers.filter(
-    (b) => b.provenance !== "sample" && !isLegacySeed(b.id) && !seedBuyerIds.has(b.id),
+    (b) => b.provenance !== "sample" && !seedBuyerIds.has(b.id),
   );
   const nonSampleInvoices = current.invoices.filter(
-    (i) => i.provenance !== "sample" && !isLegacySeed(i.id) && !seedInvoiceIds.has(i.id),
+    (i) => i.provenance !== "sample" && !seedInvoiceIds.has(i.id),
   );
   const nonSamplePayments = current.payments.filter(
-    (p) => p.provenance !== "sample" && !isLegacySeed(p.id) && !seedPaymentIds.has(p.id),
+    (p) => p.provenance !== "sample" && !seedPaymentIds.has(p.id),
   );
 
   const next: ReclaimState = {
