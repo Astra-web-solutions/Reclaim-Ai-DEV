@@ -191,6 +191,33 @@ describe("43B(h) flag, stage classification, and confirm gate", () => {
     expect(result.totalPrincipalPaise).toBe(50_000 * 100);
     expect(result.gaps.some((g) => g.code === "UNCONFIRMED_INVOICE")).toBe(true);
   });
+
+  it("excludes unconfirmed invoice gaps from priorityScore and recommendation flags (F-04)", () => {
+    const confirmed = makeInvoice({ id: "inv-c", status: "confirmed", principalPaise: 50_000 * 100 });
+    const withoutUnconfirmed = computeBuyerCase(baseBuyer, [confirmed], [], profileMicro, "2026-03-01");
+    const unconfirmedWithGaps = makeInvoice({
+      id: "inv-u",
+      status: "unconfirmed",
+      principalPaise: 999_000 * 100,
+      hasWrittenAgreement: true,
+      agreedCreditDays: null,
+      acceptanceDate: null,
+      deliveryDate: null,
+      unreadableFields: ["principalPaise"],
+    });
+    const withUnconfirmed = computeBuyerCase(
+      baseBuyer,
+      [confirmed, unconfirmedWithGaps],
+      [],
+      profileMicro,
+      "2026-03-01",
+    );
+    expect(withUnconfirmed.priorityScore).toBe(withoutUnconfirmed.priorityScore);
+    expect(withUnconfirmed.recommendation.flags).not.toContain("BLOCKED_AGREEMENT");
+    expect(withUnconfirmed.recommendation.flags).not.toContain("MISSING_ACCEPTANCE_PROOF");
+    expect(withUnconfirmed.recommendation.flags).toContain("UNCONFIRMED_PENDING");
+    expect(withUnconfirmed.gaps.some((g) => g.code === "UNCONFIRMED_INVOICE")).toBe(true);
+  });
 });
 
 describe("FIX_PROMPT edge-case regression tests", () => {

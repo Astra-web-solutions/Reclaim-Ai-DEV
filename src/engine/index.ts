@@ -112,6 +112,7 @@ export function computeBuyerCase(
   }
 
   const totalDuePaise = outstandingPrincipalPaise + totalInterestPaise;
+  const confirmedGaps: GapAlert[] = confirmedComputations.flatMap((c) => c.gaps);
   const allGaps: GapAlert[] = computations.flatMap((c) => c.gaps);
 
   const stage =
@@ -125,7 +126,7 @@ export function computeBuyerCase(
     outstandingPrincipalPaise,
     confirmedComputations,
     allPayments: buyerPayments,
-    gaps: allGaps,
+    gaps: confirmedGaps,
     hasExposure43Bh,
     unconfirmedCount,
     asOf,
@@ -136,7 +137,7 @@ export function computeBuyerCase(
     maxDaysOverdue,
     totalInterestPaise,
     hasExposure43Bh,
-    gaps: allGaps,
+    gaps: confirmedGaps,
     unresponsive: buyer.unresponsive,
   });
 
