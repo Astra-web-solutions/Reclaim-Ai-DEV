@@ -2,6 +2,16 @@ import { BANK_RATE_BPS, SEC16_MULTIPLIER } from "@/engine/constants";
 import { parsePercentToBps } from "@/engine/format";
 
 export const RBI_SOURCE_URL = "https://www.rbi.org.in/";
+export const RBI_FORCE_COOLDOWN_MS = 60_000;
+
+export function canForceRefreshRbi(
+  lastFetchAtMs: number,
+  nowMs: number,
+  cooldownMs: number = RBI_FORCE_COOLDOWN_MS,
+): boolean {
+  if (lastFetchAtMs <= 0) return true;
+  return nowMs - lastFetchAtMs > cooldownMs;
+}
 
 export interface RbiRatePayload {
   source: "live" | "fallback";
