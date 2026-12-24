@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { generateStructuredJson } from "@/lib/llm";
-import { EXTRACTOR_PROMPT_VERSION, INVOICE_EXTRACTOR_SYSTEM_PROMPT } from "@/lib/prompts";
+import {
+  EXTRACTOR_PROMPT_VERSION,
+  INVOICE_EXTRACTOR_SYSTEM_PROMPT,
+  sanitizeUntrustedFileName,
+  wrapUntrustedText,
+} from "@/lib/prompts";
 import { InvoiceExtractionSchema } from "@/lib/schemas";
 
 export const runtime = "nodejs";
@@ -17,6 +22,7 @@ const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
 
 export async function POST(req: Request) {
   try {
+
     const formData = await req.formData();
     const file = formData.get("file");
 
@@ -52,10 +58,11 @@ export async function POST(req: Request) {
     const buffer = Buffer.from(await file.arrayBuffer());
     const dataBase64 = buffer.toString("base64");
 
+    const safeName = sanitizeUntrustedFileName(file.name);
     const timeoutMs = Number(process.env.LLM_REQUEST_TIMEOUT_MS_EXTRACTOR ?? 55000);
     const result = await generateStructuredJson({
       systemPrompt: INVOICE_EXTRACTOR_SYSTEM_PROMPT,
-      userText: `Extract invoice fields from "${file.name}". Return null for any missing or unreadable field.`,
+      userText: `Extract invoice fields from the attached file. Return null for any missing or unreadable field.\n${wrapUntrustedText("file_name", safeName)}`,
       inlineData: {
         mimeType: file.type,
         dataBase64,
