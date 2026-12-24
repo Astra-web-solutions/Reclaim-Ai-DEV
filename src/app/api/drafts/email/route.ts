@@ -72,6 +72,9 @@ export async function POST(req: Request) {
       schema: LlmDraftOutputSchema,
       timeoutMs: Number(process.env.LLM_REQUEST_TIMEOUT_MS ?? 25000),
       maxRetries: 1,
+      maxTotalAttempts: 3,
+      maxOutputTokens: Number(process.env.LLM_MAX_TOKENS_DRAFTER ?? 1536),
+      temperature: 0.2,
     });
 
     if (aiResult.ok) {

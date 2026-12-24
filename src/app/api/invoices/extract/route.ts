@@ -70,6 +70,9 @@ export async function POST(req: Request) {
       schema: InvoiceExtractionSchema,
       timeoutMs,
       maxRetries: 1,
+      maxTotalAttempts: 3,
+      maxOutputTokens: Number(process.env.LLM_MAX_TOKENS_EXTRACTOR ?? 2048),
+      temperature: 0,
     });
 
     if (!result.ok) {

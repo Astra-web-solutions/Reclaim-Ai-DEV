@@ -15,6 +15,20 @@ export interface LlmFailure {
 
 export type LlmResponse<T> = LlmJsonResult<T> | LlmFailure;
 
+export interface LlmGenerateParams {
+  model: string;
+  systemPrompt: string;
+  userText: string;
+  inlineData?: { mimeType: string; dataBase64: string };
+  maxOutputTokens: number;
+  temperature: number;
+  timeoutMs: number;
+}
+
+export interface LlmClient {
+  generate: (params: LlmGenerateParams) => Promise<string>;
+}
+
 function getApiKey(): string | undefined {
   return process.env.GEMINI_API_KEY || process.env.LLM_API_KEY || undefined;
 }
@@ -23,6 +37,11 @@ function getModelCandidates(): string[] {
   const primary = process.env.LLM_MODEL || "gemini-4-hydrogen";
   const fallbacks = ["gemini-3.5-flash-lite", "gemini-2.5-flash"];
   return Array.from(new Set([primary, ...fallbacks]));
+}
+
+function parsePositiveInt(raw: string | undefined, fallback: number): number {
+  const n = Number(raw);
+  return Number.isInteger(n) && n > 0 ? n : fallback;
 }
 
 function stripJsonFences(text: string): string {
@@ -47,60 +66,94 @@ async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   }
 }
 
-export async function generateStructuredJson<T>(options: {
-  systemPrompt: string;
-  userText: string;
-  inlineData?: { mimeType: string; dataBase64: string };
-  schema: z.ZodType<T>;
-  timeoutMs?: number;
-  maxRetries?: number;
-}): Promise<LlmResponse<T>> {
-  const apiKey = getApiKey();
-  if (!apiKey) {
-    return {
-      ok: false,
-      reason: "NO_API_KEY",
-      message: "Gemini API key is not configured on the server.",
-    };
-  }
-
-  const models = getModelCandidates();
-  const timeoutMs = options.timeoutMs ?? Number(process.env.LLM_REQUEST_TIMEOUT_MS ?? 30000);
-  const maxRetries = options.maxRetries ?? 1;
+export function createGeminiClient(apiKey: string): LlmClient {
   const ai = new GoogleGenAI({ apiKey });
+  return {
+    async generate(params: LlmGenerateParams): Promise<string> {
+      const parts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> = [
+        { text: params.userText },
+      ];
+      if (params.inlineData) {
+        parts.push({
+          inlineData: {
+            mimeType: params.inlineData.mimeType,
+            data: params.inlineData.dataBase64,
+          },
+        });
+      }
+
+      const response = await withTimeout(
+        ai.models.generateContent({
+          model: params.model,
+          contents: [{ role: "user", parts }],
+          config: {
+            systemInstruction: params.systemPrompt,
+            responseMimeType: "application/json",
+            temperature: params.temperature,
+            maxOutputTokens: params.maxOutputTokens,
+          },
+        }),
+        params.timeoutMs,
+      );
+
+      return response.text ?? "";
+    },
+  };
+}
+
+function summarizeZodError(err: z.ZodError): string {
+  return err.issues
+    .slice(0, 5)
+    .map((issue) => `${issue.path.join(".") || "root"}: ${issue.message}`)
+    .join("; ");
+}
+
+export async function generateStructuredJsonWithClient<T>(
+  client: LlmClient,
+  options: {
+    models: string[];
+    systemPrompt: string;
+    userText: string;
+    inlineData?: { mimeType: string; dataBase64: string };
+    schema: z.ZodType<T>;
+    timeoutMs?: number;
+    maxRetries?: number;
+    maxTotalAttempts?: number;
+    maxOutputTokens?: number;
+    temperature?: number;
+  },
+): Promise<LlmResponse<T>> {
+  const timeoutMs = options.timeoutMs ?? parsePositiveInt(process.env.LLM_REQUEST_TIMEOUT_MS, 30000);
+  const maxRetries = Math.max(0, options.maxRetries ?? 1);
+  const maxTotalAttempts = Math.max(1, options.maxTotalAttempts ?? 3);
+  const maxOutputTokens =
+    options.maxOutputTokens ?? parsePositiveInt(process.env.LLM_MAX_TOKENS_PER_REQ, 2048);
+  const temperature = options.temperature ?? 0.2;
 
   let lastReason: LlmFailure["reason"] = "API_ERROR";
   let lastMessage = "AI service unavailable.";
+  let totalAttempts = 0;
 
-  for (const model of models) {
+  for (const model of options.models) {
+    let promptText = options.userText;
+
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      if (totalAttempts >= maxTotalAttempts) {
+        return { ok: false, reason: lastReason, message: lastMessage };
+      }
+      totalAttempts += 1;
+
       try {
-        const parts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> = [
-          { text: options.userText },
-        ];
-        if (options.inlineData) {
-          parts.push({
-            inlineData: {
-              mimeType: options.inlineData.mimeType,
-              data: options.inlineData.dataBase64,
-            },
-          });
-        }
-
-        const response = await withTimeout(
-          ai.models.generateContent({
-            model,
-            contents: [{ role: "user", parts }],
-            config: {
-              systemInstruction: options.systemPrompt,
-              responseMimeType: "application/json",
-              temperature: 0.2,
-            },
-          }),
+        const rawText = await client.generate({
+          model,
+          systemPrompt: options.systemPrompt,
+          userText: promptText,
+          inlineData: options.inlineData,
+          maxOutputTokens,
+          temperature,
           timeoutMs,
-        );
+        });
 
-        const rawText = response.text ?? "";
         const cleaned = stripJsonFences(rawText);
         const parsedJson = JSON.parse(cleaned);
         const validated = options.schema.safeParse(parsedJson);
@@ -108,6 +161,7 @@ export async function generateStructuredJson<T>(options: {
         if (!validated.success) {
           lastReason = "SCHEMA_ERROR";
           lastMessage = "AI response did not match expected schema.";
+          promptText = `${options.userText}\n\nYour previous reply failed schema validation (${summarizeZodError(validated.error)}). Return strictly valid JSON matching the required schema only.`;
           continue;
         }
 
@@ -127,7 +181,7 @@ export async function generateStructuredJson<T>(options: {
         ) {
           lastReason = "RATE_LIMIT";
           lastMessage = "AI rate limit reached on primary model; tried fallback.";
-          break; // immediately try next fallback model!
+          break; // immediately try next fallback model
         }
         if (msg.includes("404") || msg.toLowerCase().includes("not found")) {
           lastReason = "API_ERROR";
@@ -141,4 +195,30 @@ export async function generateStructuredJson<T>(options: {
   }
 
   return { ok: false, reason: lastReason, message: lastMessage };
+}
+
+export async function generateStructuredJson<T>(options: {
+  systemPrompt: string;
+  userText: string;
+  inlineData?: { mimeType: string; dataBase64: string };
+  schema: z.ZodType<T>;
+  timeoutMs?: number;
+  maxRetries?: number;
+  maxTotalAttempts?: number;
+  maxOutputTokens?: number;
+  temperature?: number;
+}): Promise<LlmResponse<T>> {
+  const apiKey = getApiKey();
+  if (!apiKey) {
+    return {
+      ok: false,
+      reason: "NO_API_KEY",
+      message: "Gemini API key is not configured on the server.",
+    };
+  }
+
+  return generateStructuredJsonWithClient(createGeminiClient(apiKey), {
+    ...options,
+    models: getModelCandidates(),
+  });
 }
