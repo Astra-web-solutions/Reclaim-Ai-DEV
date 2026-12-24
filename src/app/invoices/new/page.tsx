@@ -384,7 +384,7 @@ export default function NewInvoicePage() {
               : "Drop an invoice here or click to browse"}
           </span>
           <span className="text-[12px] text-[#64748b]">
-            PDF, PNG, JPEG or WebP, up to 5 MB
+            PDF, PNG, JPEG or WebP, up to 4 MB
           </span>
           <input
             type="file"

@@ -6,7 +6,11 @@ import {
   sanitizeUntrustedFileName,
   wrapUntrustedText,
 } from "@/lib/prompts";
-import { InvoiceExtractionSchema } from "@/lib/schemas";
+import {
+  InvoiceExtractionSchema,
+  MAX_UPLOAD_BYTES,
+  verifyUploadMagicBytes,
+} from "@/lib/schemas";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -17,8 +21,6 @@ const ALLOWED_TYPES = new Set([
   "image/png",
   "image/webp",
 ]);
-
-const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
 
 export async function POST(req: Request) {
   try {
@@ -44,18 +46,28 @@ export async function POST(req: Request) {
       );
     }
 
-    if (file.size > MAX_BYTES) {
+    if (file.size === 0 || file.size > MAX_UPLOAD_BYTES) {
       return NextResponse.json(
         {
           source: "fallback",
           reason: "FILE_TOO_LARGE",
-          message: "File exceeds 5 MB limit.",
+          message: "File must be non-empty and under 4 MB.",
         },
         { status: 400 },
       );
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
+    if (!verifyUploadMagicBytes(buffer, file.type)) {
+      return NextResponse.json(
+        {
+          source: "fallback",
+          reason: "INVALID_SIGNATURE",
+          message: "File content does not match the declared PDF/image format.",
+        },
+        { status: 400 },
+      );
+    }
     const dataBase64 = buffer.toString("base64");
 
     const safeName = sanitizeUntrustedFileName(file.name);
