@@ -800,35 +800,43 @@ export default function BuyerCasePage() {
 
               {channel === "email" ? (
                 <a
-                  href={reviewed ? mailtoHref : undefined}
+                  href={reviewed && draft.guard.passed ? mailtoHref : undefined}
                   onClick={(e) => {
-                    if (!reviewed) e.preventDefault();
+                    if (!reviewed || !draft.guard.passed) e.preventDefault();
                   }}
                   className={`inline-flex h-10 w-full items-center justify-center gap-2 rounded-md text-[13px] font-semibold transition ${
-                    reviewed
+                    reviewed && draft.guard.passed
                       ? "bg-[#059669] text-white hover:bg-[#047857]"
                       : "cursor-not-allowed border border-[#e2e8f0] bg-[#f1f5f9] text-[#94a3b8]"
                   }`}
                 >
-                  {reviewed ? <Mail className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
-                  {reviewed ? "Open mailto:" : "Open mailto: (locked until reviewed)"}
+                  {reviewed && draft.guard.passed ? <Mail className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+                  {!draft.guard.passed
+                    ? "Open mailto: (blocked by guard)"
+                    : reviewed
+                      ? "Open mailto:"
+                      : "Open mailto: (locked until reviewed)"}
                 </a>
               ) : (
                 <a
-                  href={reviewed ? waHref : undefined}
+                  href={reviewed && draft.guard.passed ? waHref : undefined}
                   target="_blank"
                   rel="noreferrer"
                   onClick={(e) => {
-                    if (!reviewed) e.preventDefault();
+                    if (!reviewed || !draft.guard.passed) e.preventDefault();
                   }}
                   className={`inline-flex h-10 w-full items-center justify-center gap-2 rounded-md text-[13px] font-semibold transition ${
-                    reviewed
+                    reviewed && draft.guard.passed
                       ? "bg-[#059669] text-white hover:bg-[#047857]"
                       : "cursor-not-allowed border border-[#e2e8f0] bg-[#f1f5f9] text-[#94a3b8]"
                   }`}
                 >
-                  {reviewed ? <MessageSquare className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
-                  {reviewed ? "Open WhatsApp" : "Open WhatsApp (locked until reviewed)"}
+                  {reviewed && draft.guard.passed ? <MessageSquare className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+                  {!draft.guard.passed
+                    ? "Open WhatsApp (blocked by guard)"
+                    : reviewed
+                      ? "Open WhatsApp"
+                      : "Open WhatsApp (locked until reviewed)"}
                 </a>
               )}
             </div>
