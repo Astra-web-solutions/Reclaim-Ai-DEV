@@ -389,7 +389,12 @@ export default function NewInvoicePage() {
           </span>
         </div>
 
-        <label className="mt-5 flex cursor-pointer flex-col items-center justify-center gap-2.5 rounded-lg border-2 border-dashed border-[#cbd5e1] bg-[#f8fafc] px-6 py-8 text-center transition hover:border-[#7c3aed] hover:bg-[#faf5ff]">
+        <div className="mt-4 rounded-md border border-amber-200 bg-amber-50 px-3.5 py-2 text-[12px] text-amber-900">
+          Uploaded invoices are sent to an AI model (Gemini) for extraction. Use{" "}
+          <strong>synthetic data only</strong> during this demo.
+        </div>
+
+        <label className="mt-4 flex cursor-pointer flex-col items-center justify-center gap-2.5 rounded-lg border-2 border-dashed border-[#cbd5e1] bg-[#f8fafc] px-6 py-8 text-center transition hover:border-[#7c3aed] hover:bg-[#faf5ff]">
           <span className="flex h-11 w-11 items-center justify-center rounded-md border border-[#e2e8f0] bg-white">
             {extracting ? (
               <Loader2 className="h-5 w-5 animate-spin text-[#7c3aed]" />

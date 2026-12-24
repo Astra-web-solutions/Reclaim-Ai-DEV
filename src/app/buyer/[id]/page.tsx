@@ -18,6 +18,7 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
+import { LEGAL_DISCLAIMER } from "@/engine/constants";
 import { buildMsefcCaseMarkdown } from "@/engine/documents";
 import { formatDateDisplay, formatInrPaise, parseRupeesToPaise } from "@/engine/format";
 import { PaymentInputSchema } from "@/lib/schemas";
@@ -489,6 +490,9 @@ export default function BuyerCasePage() {
                     </p>
                     <p className="font-mono break-all">{interest.formula}</p>
                   </div>
+                  <p className="border-t border-[#bae6fd] pt-2 text-[11px] font-medium text-[#0369a1]">
+                    {LEGAL_DISCLAIMER}
+                  </p>
                 </div>
 
                 {/* Month-by-Month Interest Audit Table */}
@@ -675,7 +679,7 @@ export default function BuyerCasePage() {
                 Grounded Follow-Up Drafter (No Auto-Send)
               </h2>
               <p className="text-[12px] text-[#64748b]">
-                Drafts use only figures from this case file. You send it yourself.
+                Drafts use only figures from this case file. You send it yourself. {LEGAL_DISCLAIMER}
               </p>
             </div>
           </div>
