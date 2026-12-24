@@ -42,10 +42,16 @@ export function computeSec16Interest(
   const safePrincipal = Math.max(0, Math.trunc(principalPaise));
   const totalPaidPaise = payments.reduce((sum, p) => sum + Math.max(0, Math.trunc(p.amountPaise)), 0);
   const principalRemainingPaise = Math.max(0, safePrincipal - totalPaidPaise);
+  const effectiveBankRateBps = Math.round(annualRateBps / SEC16_MULTIPLIER);
   const monthlyRateDisplay = `${((annualRateBps / 100) / 12).toFixed(4)}%`;
 
+  const midPeriodRateNote =
+    effectiveBankRateBps === BANK_RATE_BPS && annualRateBps === SEC16_ANNUAL_RATE_BPS
+      ? UNVERIFIED_NOTES.midPeriodRate
+      : `UNVERIFIED (needs CA confirmation): Uses bank rate ${(effectiveBankRateBps / 100).toFixed(2)}% p.a. (${SEC16_MULTIPLIER}× = ${(annualRateBps / 100).toFixed(2)}% p.a.) across the full period; mid-period rate changes are not split.`;
+
   const unverifiedNotes: string[] = [
-    UNVERIFIED_NOTES.midPeriodRate,
+    midPeriodRateNote,
     UNVERIFIED_NOTES.rounding,
     UNVERIFIED_NOTES.dayCount,
   ];
@@ -77,7 +83,7 @@ export function computeSec16Interest(
         totalPaidPaise,
         principalRemainingPaise,
         daysOverdue: clock.daysOverdue,
-        bankRateBps: BANK_RATE_BPS,
+        bankRateBps: effectiveBankRateBps,
         annualRateBps,
         asOf,
       },
@@ -143,7 +149,7 @@ export function computeSec16Interest(
   const interestPaise = Number(totalInterestBig);
   const totalDuePaise = principalRemainingPaise + interestPaise;
 
-  const formula = `Compound ${SEC16_MULTIPLIER}×${(BANK_RATE_BPS / 100).toFixed(2)}% = ${(annualRateBps / 100).toFixed(2)}% p.a. (${monthlyRateDisplay}/mo): ${fullMonths} full month(s) + ${partialDays} partial day(s) on ₹${(principalRemainingPaise / 100).toFixed(2)}`;
+  const formula = `Compound ${SEC16_MULTIPLIER}×${(effectiveBankRateBps / 100).toFixed(2)}% = ${(annualRateBps / 100).toFixed(2)}% p.a. (${monthlyRateDisplay}/mo): ${fullMonths} full month(s) + ${partialDays} partial day(s) on ₹${(principalRemainingPaise / 100).toFixed(2)}`;
 
   return {
     value: {
@@ -166,6 +172,7 @@ export function computeSec16Interest(
       asOf,
       fullMonths,
       partialDays,
+      bankRateBps: effectiveBankRateBps,
       annualRateBps,
     },
     unverifiedNotes,

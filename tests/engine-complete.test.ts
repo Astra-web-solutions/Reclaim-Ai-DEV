@@ -91,6 +91,17 @@ describe("Rule-based Action Recommender & custom RBI rate", () => {
     const high = computeBuyerCase(buyer, [inv], [], profile, "2026-12-22", { bankRateBps: 800 });
     expect(high.totalInterestPaise).toBeGreaterThan(low.totalInterestPaise);
   });
+
+  it("uses the passed bankRateBps in interest inputs and formula string (F-03)", () => {
+    const inv = makeInv("i1", "INV-1", "2026-08-01", 100_000);
+    const res = computeBuyerCase(buyer, [inv], [], profile, "2026-12-22", { bankRateBps: 700 });
+    const interest = res.invoices[0]!.interest;
+    expect(interest.inputs.bankRateBps).toBe(700);
+    expect(interest.formula).toContain("7.00%");
+    expect(interest.formula).not.toContain("6.25%");
+    expect(interest.unverifiedNotes.some((n) => n.includes("7.00%"))).toBe(true);
+    expect(interest.unverifiedNotes.some((n) => n.includes("6.25%"))).toBe(false);
+  });
 });
 
 describe("MSEFC Markdown Summary Generator", () => {
