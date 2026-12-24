@@ -122,6 +122,17 @@ export default function NewInvoicePage() {
     setUnreadableFields(ext.unreadableFields ?? []);
     setFieldQuotes(ext.fieldQuotes ?? {});
 
+    // Clear previous values so null fields never inherit stale data from an earlier upload
+    setNewBuyerName("");
+    setNewBuyerEmail("");
+    setInvoiceNumber("");
+    setInvoiceDate(asOf);
+    setDeliveryDate("");
+    setAcceptanceDate("");
+    setPrincipalRupees("");
+    setHasWrittenAgreement(false);
+    setAgreedCreditDays("30");
+
     if (ext.buyerName) {
       const existing = state.buyers.find(
         (b) => b.name.toLowerCase() === ext.buyerName!.toLowerCase(),
@@ -211,6 +222,14 @@ export default function NewInvoicePage() {
     setExtractNotice(null);
     try {
       const res = await fetch(url);
+      if (!res.ok) {
+        setExtractNotice({
+          kind: "error",
+          text: `Could not load sample invoice (HTTP ${res.status}).`,
+        });
+        setExtracting(false);
+        return;
+      }
       const blob = await res.blob();
       const file = new File([blob], name, { type: mimeType });
       await runExtraction(file);
