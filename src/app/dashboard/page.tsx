@@ -66,12 +66,17 @@ export default function DashboardPage() {
     let unconfirmedCount = 0;
 
     for (const c of cases) {
-      if (c.maxDaysOverdue > 0 && c.outstandingPrincipalPaise > 0) {
-        overduePrincipal += c.outstandingPrincipalPaise;
+      for (const i of c.invoices) {
+        if (
+          i.invoice.status === "confirmed" &&
+          !i.clock.value.blocked &&
+          i.clock.value.daysOverdue > 0 &&
+          i.interest.value.principalRemainingPaise > 0
+        ) {
+          overduePrincipal += i.interest.value.principalRemainingPaise;
+          overdueInvoiceCount += 1;
+        }
       }
-      overdueInvoiceCount += c.invoices.filter(
-        (i) => i.invoice.status === "confirmed" && i.clock.value.daysOverdue > 0,
-      ).length;
       totalInterest += c.totalInterestPaise;
       totalDue += c.totalDuePaise;
       if (c.hasExposure43Bh) flagged43BhCount += 1;
