@@ -231,4 +231,16 @@ describe("FIX_PROMPT edge-case regression tests", () => {
     expect(divRoundHalfUp(101n, 3n)).toBe(34n);
     expect(divRoundHalfUp(156_250n, 10_000n)).toBe(16n);
   });
+
+  it("throws instead of silently overflowing MAX_SAFE_INTEGER in interest math (F-18)", () => {
+    const hugeInv = makeInvoice({
+      principalPaise: Number.MAX_SAFE_INTEGER,
+      acceptanceDate: "2026-01-01",
+      agreedCreditDays: 30,
+    });
+    const clock = computeClock(hugeInv, "2026-04-01").value;
+    expect(() => computeSec16Interest(hugeInv.principalPaise, [], clock, "2026-04-01")).toThrow(
+      /MAX_SAFE_INTEGER|overflow/i,
+    );
+  });
 });

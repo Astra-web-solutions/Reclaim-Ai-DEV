@@ -22,6 +22,17 @@ export function divRoundHalfUp(numerator: bigint, denominator: bigint): bigint {
   return (numerator * 2n + denominator) / (2n * denominator);
 }
 
+const MAX_SAFE_PAISE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
+
+function toSafePaise(value: bigint): number {
+  if (value < 0n || value > MAX_SAFE_PAISE_BIGINT) {
+    throw new RangeError(
+      `Paise value exceeds safe integer range (MAX_SAFE_INTEGER): ${value.toString()}`,
+    );
+  }
+  return Number(value);
+}
+
 /**
  * Pure MSMED Act Sec 16 compound interest calculator (monthly rests, whole paise, BigInt).
  *
@@ -113,9 +124,9 @@ export function computeSec16Interest(
         to: nextMonthDate,
         days: diffDaysUtc(periodStart, nextMonthDate),
         kind: "full_month_compound",
-        openingPaise: Number(opening),
-        interestPaise: Number(interest),
-        closingPaise: Number(balance),
+        openingPaise: toSafePaise(opening),
+        interestPaise: toSafePaise(interest),
+        closingPaise: toSafePaise(balance),
       });
       periodStart = nextMonthDate;
       fullMonths += 1;
@@ -139,15 +150,15 @@ export function computeSec16Interest(
       to: asOf,
       days: partialDays,
       kind: "partial_month_simple",
-      openingPaise: Number(opening),
-      interestPaise: Number(interest),
-      closingPaise: Number(balance),
+      openingPaise: toSafePaise(opening),
+      interestPaise: toSafePaise(interest),
+      closingPaise: toSafePaise(balance),
     });
   }
 
   const totalInterestBig = balance - BigInt(principalRemainingPaise);
-  const interestPaise = Number(totalInterestBig);
-  const totalDuePaise = principalRemainingPaise + interestPaise;
+  const interestPaise = toSafePaise(totalInterestBig);
+  const totalDuePaise = toSafePaise(BigInt(principalRemainingPaise) + totalInterestBig);
 
   const formula = `Compound ${SEC16_MULTIPLIER}×${(effectiveBankRateBps / 100).toFixed(2)}% = ${(annualRateBps / 100).toFixed(2)}% p.a. (${monthlyRateDisplay}/mo): ${fullMonths} full month(s) + ${partialDays} partial day(s) on ₹${(principalRemainingPaise / 100).toFixed(2)}`;
 
