@@ -48,16 +48,26 @@ larpathon/
       dashboard/page.tsx  # KPI totals, ranked Today's List, 5-step Judge checklist, Reset/End Demo
       invoices/new/page.tsx # Upload PDF/PNG (AI) OR "Use Sample Invoice" OR Manual -> Review & Confirm
       buyer/[id]/page.tsx # Case file: provenance chips, formulas, gaps, record payment, AI Email Draft
+      settings/page.tsx   # Valuation as-of date, RBI bank rate (with live feed), supplier profile
+      about/page.tsx      # Legal basis, privacy notice, UNVERIFIED statutory assumptions list
+      login/page.tsx      # Optional Firebase Auth (Email/Password + Anonymous Judge; uncommitted WIP)
       api/
-        invoices/extract/route.ts   # runtime = 'nodejs' — Gemini multimodal extraction
-        drafts/email/route.ts       # runtime = 'nodejs' — Gemini email draft + guard check
+        invoices/extract/route.ts   # runtime = 'nodejs' — Gemini multimodal extraction (max 4 MB + magic bytes)
+        drafts/email/route.ts       # runtime = 'nodejs' — Gemini email/WhatsApp drafter + grounding guard
+        rates/rbi/route.ts          # runtime = 'nodejs' — Cached RBI Bank Rate feed (60s ?force=1 cooldown)
+        sample-invoices/route.ts    # runtime = 'nodejs' — Lists synthetic PDFs in public/sample-invoices
   tests/
-    engine.test.ts        # Clock, interest, 43B(h), stage, priority, payment recalculation, UTC check
-    guards.test.ts        # Blocks hallucinated rupees/dates; allows grounded placeholders
-    sample-seed.test.ts   # Verifies raw sample inputs contain zero pre-computed outputs
+    engine.test.ts            # Clock, interest, 43B(h), stage, priority, payment recalculation, UTC check
+    engine-complete.test.ts   # FY end, action recommender, MSEFC summary, CSV loader/exporter, exact parsing
+    engine-properties.test.ts # Seeded invariants, TZ/DST/IST rollover, skipped UNVERIFIED CA golden stub
+    guards.test.ts            # Blocks hallucinated currency/dates/words; checks prompt-injection isolation
+    llm.test.ts               # Mocked LlmClient retry/Zod-feedback/attempt-cap tests
+    rbi-rates.test.ts         # RBI HTML rate parser bounds and ?force=1 cooldown
+    sample-seed.test.ts       # Verifies raw sample inputs contain zero pre-computed outputs & safe dedupe
+    upload.test.ts            # PDF/PNG/JPEG/WebP magic-byte verification
 ```
 
-*(Note: 4 UI routes + 2 server API routes. Fast to build, crisp to demo in 60–90 seconds, easy to scale.)*
+*(Note: Originally 4 UI routes + 2 server API routes; later extended with `/settings`, `/about`, `/api/rates/rbi`, `/api/sample-invoices`, and WIP Firebase Auth routes.)*
 
 ### Real-User Parity (`Start Empty` & `End Demo`)
 Every decided MVP feature uses the **exact same code paths** for real users and judges (Judge Mode only inserts 5 synthetic raw buyers into `store.ts`):

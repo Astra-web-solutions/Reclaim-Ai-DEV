@@ -40,5 +40,21 @@ See [`.env.example`](.env.example). Never expose `GEMINI_API_KEY` or `LLM_API_KE
 - **Vitest** for pure engine, grounding guard, and raw-seed unit tests
 - **Google Gemini API (`@google/genai`)** behind a single server-side wrapper with timeouts, retries, and labelled fallbacks
 
+## For Judges
+1. Open the app (live deployment URL: TBD — add production URL once deployed) and click **Continue as Judge & Load Samples** (or use local demo mode when Firebase env vars are unset).
+2. Inspect the ranked `/dashboard` (12 synthetic invoices across 8 buyers — raw inputs only, computed live by `src/engine/`).
+3. Open **Add Invoice** (`/invoices/new`) to test AI PDF/image extraction (falls back honestly to manual entry when AI is unavailable) and confirm fields at Step 2.
+4. Open any buyer (`/buyer/[id]`) to inspect formula workings, record a partial payment (live recalculation), and generate a guarded Email/WhatsApp draft (`mailto:` / `wa.me` unlocked only after review checkbox).
+5. Use **Reset Demo** to wipe workspace data cleanly from browser storage.
+
+## Acknowledgements
+Architectural inspiration for typed provenance, explicit reference links, and gap tracking comes from the [Irys Stateful Swarms](https://github.com/dl1683/irys-stateful-swarms) blackboard pattern (MIT). Reclaim AI currently uses a local store (`src/lib/store.ts`) with a planned Postgres Blackboard implementation behind a repository interface.
+
+## Contributing
+- Keep `src/engine/` pure (zero DB, AI, network, or framework imports).
+- Use integer paise, basis points, and UTC `YYYY-MM-DD` strings — no float currency.
+- Never commit `.env*`, `*firebase-adminsdk*.json`, or real customer/invoice data.
+- Run `npm test` and `npm run typecheck` before opening a PR (note: `npm run lint` awaits ESLint setup).
+
 ## License
 See [LICENSE](LICENSE).
