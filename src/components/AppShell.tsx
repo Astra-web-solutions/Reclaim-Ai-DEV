@@ -101,15 +101,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</main>
 
-      <footer className="no-print border-t border-slate-200 bg-white px-4 py-4 text-center text-xs text-slate-600">
+      <footer className="border-t border-slate-200 bg-white px-4 py-4 text-center text-xs text-slate-600">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 sm:flex-row">
-          <div className="flex items-center gap-2">
+          <div className="no-print flex items-center gap-2">
             <ReclaimLogo size="sm" />
             <span className="font-semibold text-slate-800">Reclaim AI</span>
           </div>
           <p className="font-medium text-slate-700">{LEGAL_DISCLAIMER}</p>
         </div>
-        <p className="mt-1.5 text-slate-500">
+        <p className="no-print mt-1.5 text-slate-500">
           AI reads &amp; drafts — AI never does the math. Calculations run in pure deterministic TypeScript using whole integer paise.
         </p>
       </footer>
