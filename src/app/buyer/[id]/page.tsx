@@ -19,7 +19,8 @@ import {
   Trash2,
 } from "lucide-react";
 import { buildMsefcCaseMarkdown } from "@/engine/documents";
-import { formatDateDisplay, formatInrPaise } from "@/engine/format";
+import { formatDateDisplay, formatInrPaise, parseRupeesToPaise } from "@/engine/format";
+import { PaymentInputSchema } from "@/lib/schemas";
 import { ProvenanceBadge, StageBadge } from "@/components/ProvenanceBadge";
 import { useReclaim } from "@/components/ReclaimProvider";
 import { uid } from "@/lib/store";
@@ -100,21 +101,31 @@ export default function BuyerCasePage() {
   const handleRecordPayment = (e: React.FormEvent) => {
     e.preventDefault();
     setPayError(null);
-    const rupees = Number(payAmount);
     if (!defaultPayInvId) {
       setPayError("No confirmed invoice available.");
       return;
     }
-    if (!Number.isFinite(rupees) || rupees <= 0) {
-      setPayError("Enter a valid payment amount (> 0).");
+    const amountPaise = parseRupeesToPaise(payAmount);
+    if (amountPaise === null || amountPaise <= 0) {
+      setPayError("Enter a valid payment amount in rupees with up to 2 decimal places (> 0).");
+      return;
+    }
+    const parsed = PaymentInputSchema.safeParse({
+      invoiceId: defaultPayInvId,
+      buyerId: buyerCase.buyer.id,
+      amountRupees: Number(payAmount),
+      paidDate: payDate,
+    });
+    if (!parsed.success) {
+      setPayError(parsed.error.issues[0]?.message ?? "Check payment date and amount.");
       return;
     }
     addPayment({
       id: uid("pay"),
-      invoiceId: defaultPayInvId,
-      buyerId: buyerCase.buyer.id,
-      amountPaise: Math.round(rupees * 100),
-      paidDate: payDate,
+      invoiceId: parsed.data.invoiceId,
+      buyerId: parsed.data.buyerId,
+      amountPaise,
+      paidDate: parsed.data.paidDate,
       provenance: "manual",
       createdAt: asOf,
     });

@@ -15,9 +15,10 @@ import {
   Sparkles,
 } from "lucide-react";
 import { parseInvoicesCsv, type CsvImportResult } from "@/engine/csv";
+import { parseRupeesToPaise } from "@/engine/format";
 import { DocumentPreviewModal } from "@/components/DocumentPreviewModal";
 import { useReclaim } from "@/components/ReclaimProvider";
-import type { InvoiceExtraction } from "@/lib/schemas";
+import { ManualInvoiceSchema, type InvoiceExtraction } from "@/lib/schemas";
 import { uid } from "@/lib/store";
 
 interface SampleInvoiceItem {
@@ -221,17 +222,30 @@ export default function NewInvoicePage() {
 
   const handleSave = (status: "unconfirmed" | "confirmed") => {
     setFormError(null);
-    const amountNum = Number(principalRupees);
-    if (!invoiceNumber.trim()) {
-      setFormError("Invoice number is required.");
+    const principalPaise = parseRupeesToPaise(principalRupees);
+    if (principalPaise === null || principalPaise <= 0) {
+      setFormError("Enter a valid invoice amount in rupees with up to 2 decimal places (> 0).");
       return;
     }
-    if (!invoiceDate) {
-      setFormError("Invoice date is required.");
-      return;
-    }
-    if (!Number.isFinite(amountNum) || amountNum <= 0) {
-      setFormError("Enter a valid invoice amount in rupees (> 0).");
+
+    const parsedDays = hasWrittenAgreement
+      ? agreedCreditDays.trim() === ""
+        ? null
+        : Math.max(0, Math.round(Number(agreedCreditDays)))
+      : null;
+
+    const validated = ManualInvoiceSchema.safeParse({
+      buyerId: selectedBuyerId === "__new__" ? "new" : selectedBuyerId,
+      invoiceNumber,
+      invoiceDate,
+      deliveryDate: deliveryDate.trim() || null,
+      acceptanceDate: acceptanceDate.trim() || null,
+      principalRupees: Number(principalRupees),
+      hasWrittenAgreement,
+      agreedCreditDays: parsedDays,
+    });
+    if (!validated.success) {
+      setFormError(validated.error.issues[0]?.message ?? "Please check all invoice fields.");
       return;
     }
 
@@ -252,22 +266,16 @@ export default function NewInvoicePage() {
       });
     }
 
-    const parsedDays = hasWrittenAgreement
-      ? agreedCreditDays.trim() === ""
-        ? null
-        : Math.max(0, Math.round(Number(agreedCreditDays)))
-      : null;
-
     addInvoice({
       id: uid("inv"),
       buyerId,
-      invoiceNumber: invoiceNumber.trim(),
-      invoiceDate,
-      deliveryDate: deliveryDate.trim() || null,
-      acceptanceDate: acceptanceDate.trim() || null,
-      principalPaise: Math.round(amountNum * 100),
-      hasWrittenAgreement,
-      agreedCreditDays: parsedDays,
+      invoiceNumber: validated.data.invoiceNumber,
+      invoiceDate: validated.data.invoiceDate,
+      deliveryDate: validated.data.deliveryDate,
+      acceptanceDate: validated.data.acceptanceDate,
+      principalPaise,
+      hasWrittenAgreement: validated.data.hasWrittenAgreement,
+      agreedCreditDays: validated.data.agreedCreditDays,
       status,
       provenance: status === "confirmed" ? "confirmed" : isAiSuggested ? "ai-suggested" : "manual",
       unreadableFields,

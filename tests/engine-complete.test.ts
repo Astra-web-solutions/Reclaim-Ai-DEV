@@ -5,6 +5,8 @@ import {
   computeNextFyEnd,
   exportCasesToCsv,
   parseInvoicesCsv,
+  parsePercentToBps,
+  parseRupeesToPaise,
   type Buyer,
   type Invoice,
   type Payment,
@@ -147,5 +149,31 @@ describe("Offline CSV Invoice Loader", () => {
     expect(rows[1]).toContain("\"'=SUM(1,1)\"");
     expect(rows[1]).toContain("INV-99");
     expect(rows[1]).toContain("100000.00");
+  });
+
+  it("parses rupees/percent strings exactly without float currency drift (F-17)", () => {
+    expect(parseRupeesToPaise("19.99")).toBe(1999);
+    expect(parseRupeesToPaise("0.29")).toBe(29);
+    expect(parseRupeesToPaise("₹1,23,456.5")).toBe(12_345_650);
+    expect(parseRupeesToPaise("500")).toBe(50_000);
+    expect(parseRupeesToPaise("10.123")).toBeNull();
+    expect(parseRupeesToPaise("-5")).toBeNull();
+    expect(parseRupeesToPaise("0")).toBe(0);
+    expect(parseRupeesToPaise("99999999999999999")).toBeNull();
+
+    expect(parsePercentToBps("6.25")).toBe(625);
+    expect(parsePercentToBps("6.2")).toBe(620);
+    expect(parsePercentToBps("6")).toBe(600);
+    expect(parsePercentToBps("6.255")).toBeNull();
+
+    const csv = [
+      "buyer_name,invoice_number,invoice_date,amount_rupees,has_written_agreement,agreed_credit_days",
+      "Exact Co,INV-E1,2026-10-01,19.99,false,",
+      "Exact Co,INV-E2,2026-10-01,10.123,false,",
+    ].join("\n");
+    const parsed = parseInvoicesCsv(csv);
+    expect(parsed.accepted).toHaveLength(1);
+    expect(parsed.accepted[0]?.principalPaise).toBe(1999);
+    expect(parsed.rejected).toHaveLength(1);
   });
 });

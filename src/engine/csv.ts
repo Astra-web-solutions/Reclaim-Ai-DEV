@@ -1,4 +1,5 @@
 import { isValidIsoDate } from "./dates";
+import { parseRupeesToPaise } from "./format";
 import type { BuyerCaseResult, IsoDate, Paise } from "./types";
 
 export const CSV_MAX_BYTES = 2 * 1024 * 1024; // 2 MB
@@ -200,11 +201,14 @@ export function parseInvoicesCsv(csvText: string): CsvImportResult {
 
     let principalPaise = -1;
     if (paiseRaw) {
-      const p = Number(paiseRaw.replace(/,/g, ""));
-      if (Number.isInteger(p) && p > 0) principalPaise = p;
+      const cleaned = paiseRaw.replace(/,/g, "").trim();
+      if (/^\d+$/.test(cleaned)) {
+        const p = Number(cleaned);
+        if (Number.isSafeInteger(p) && p > 0) principalPaise = p;
+      }
     } else if (amountRaw) {
-      const a = Number(amountRaw.replace(/[₹,\s]/g, ""));
-      if (Number.isFinite(a) && a > 0) principalPaise = Math.round(a * 100);
+      const parsed = parseRupeesToPaise(amountRaw);
+      if (parsed !== null && parsed > 0) principalPaise = parsed;
     }
     if (principalPaise <= 0 || !Number.isSafeInteger(principalPaise)) {
       rejected.push({ rowNumber, reason: "Invalid or non-positive invoice amount", raw });
