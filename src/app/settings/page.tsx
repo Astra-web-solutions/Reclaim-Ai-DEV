@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { BANK_RATE_BPS, SEC16_MULTIPLIER } from "@/engine/constants";
 import { todayIstIso } from "@/engine/dates";
+import { parsePercentToBps } from "@/engine/format";
 import type { SupplierClass } from "@/engine/types";
 import type { RbiRatePayload } from "@/lib/rbi-rates";
 import { useReclaim } from "@/components/ReclaimProvider";
@@ -35,6 +36,21 @@ export default function SettingsPage() {
   const [supplierClass, setSupplierClass] = useState<SupplierClass>(state.profile.supplierClass);
   const [udyamRegistered, setUdyamRegistered] = useState(state.profile.udyamRegistered);
   const [isTrader, setIsTrader] = useState(state.profile.isTrader);
+  const syncedOnHydrateRef = useRef(false);
+
+  useEffect(() => {
+    if (!hydrated || syncedOnHydrateRef.current) return;
+    syncedOnHydrateRef.current = true;
+    setAsOfInput(asOf);
+    setRatePercent((bankRateBps / 100).toFixed(2));
+    setName(state.profile.name);
+    setEmail(state.profile.email);
+    setPhone(state.profile.phone);
+    setGstin(state.profile.gstin ?? "");
+    setSupplierClass(state.profile.supplierClass);
+    setUdyamRegistered(state.profile.udyamRegistered);
+    setIsTrader(state.profile.isTrader);
+  }, [hydrated, asOf, bankRateBps, state.profile]);
 
   if (!hydrated) {
     return <div className="py-16 text-center text-sm text-[#64748b]">Loading settings…</div>;
@@ -68,7 +84,8 @@ export default function SettingsPage() {
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    const clampedBps = Math.max(0, Math.min(3000, Math.round((parsedRate || 0) * 100)));
+    const parsedBps = parsePercentToBps(ratePercent);
+    const clampedBps = Math.max(0, Math.min(3000, parsedBps ?? BANK_RATE_BPS));
     updateSettings({
       asOfOverride: asOfInput || null,
       bankRateBps: clampedBps,
