@@ -25,14 +25,23 @@ npm run dev                  # Start local dev server
 
 ## Key Routes
 - `/` — Landing & one-click **Continue as Judge & Load Sample Data** (or **Start Empty**)
+- `/login` — Optional Firebase Auth (**Email/Password** sign in/up + **Anonymous Judge** session + sign-out); falls back to local demo mode when Firebase env vars are unset
 - `/dashboard` — KPI summary, 5-step demo checklist, inline Add/Delete Buyer, ranked priority list
 - `/invoices/new` — Upload PDF/PNG/JPEG/WebP, 1-click sample PDFs, or manual entry → **Review & Confirm Gate**
 - `/buyer/[id]` — Full case file, formula workings, gap alerts, live partial/full payment recalculation, guarded AI Email/WhatsApp drafter, printable summary
+- `POST /api/auth/session` / `GET /api/auth/session` — Server-only (`runtime = 'nodejs'`) Firebase ID token verification, `{ role: 'authenticated' }` custom claim sync (ready for Supabase Third-Party Auth), and HttpOnly `__session` cookie management
+- `POST /api/auth/signout` — Clears the HttpOnly session cookie
 - `POST /api/invoices/extract` — Server-only (`runtime = 'nodejs'`) Gemini multimodal extractor
 - `POST /api/drafts/email` — Server-only (`runtime = 'nodejs'`) Gemini email/WhatsApp drafter + grounding guard
 
 ## Environment Variables (Server-Only Secrets)
-See [`.env.example`](.env.example). Never expose `GEMINI_API_KEY` or `LLM_API_KEY` with a `NEXT_PUBLIC_` prefix.
+See [`.env.example`](.env.example). Never expose `GEMINI_API_KEY`, `LLM_API_KEY`, `FIREBASE_ADMIN_*`, or `SUPABASE_SECRET_KEY` with a `NEXT_PUBLIC_` prefix.
+
+## Firebase Auth Setup (Optional — Local Demo Works Without It)
+1. Enable **Email/Password** and **Anonymous** sign-in in Firebase Console → Authentication → Sign-in method.
+2. Add `localhost` and your production domain under Authentication → Settings → Authorized domains (hostnames only, no protocol/port).
+3. Populate `NEXT_PUBLIC_FIREBASE_*`, `FIREBASE_ADMIN_*`, `AUTH_SESSION_COOKIE_NAME=__session`, and `JUDGE_ENTRY_ENABLED=true` in `.env.local` (never commit `.env.local` or `*firebase-adminsdk*.json`).
+4. For the next scale-up step (Supabase Postgres + Storage + RLS), register your Firebase Project ID under Supabase → Auth → Third-Party Auth.
 
 ## Tech Stack
 - **Next.js 15 (App Router, TypeScript strict)** + **Tailwind CSS v4**

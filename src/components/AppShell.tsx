@@ -3,8 +3,19 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FilePlus2, Info, LayoutDashboard, Scale, Settings, ShieldAlert } from "lucide-react";
+import {
+  FilePlus2,
+  Info,
+  LayoutDashboard,
+  LogIn,
+  Scale,
+  Settings,
+  ShieldAlert,
+  UserCheck,
+} from "lucide-react";
 import { LEGAL_DISCLAIMER } from "@/engine/constants";
+import { AuthGate } from "@/components/AuthGate";
+import { useAuth } from "@/components/AuthProvider";
 import { useReclaim } from "@/components/ReclaimProvider";
 
 export function ReclaimLogo({ size = "md" }: { size?: "sm" | "md" }) {
@@ -22,6 +33,8 @@ export function ReclaimLogo({ size = "md" }: { size?: "sm" | "md" }) {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { hydrated, state } = useReclaim();
+  const { configured, user } = useAuth();
+  const canAccessWorkspace = !configured || Boolean(user);
   const showDemoBanner = hydrated && state.isJudgeMode && pathname !== "/";
 
   return (
@@ -48,29 +61,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
 
           <nav className="flex items-center gap-1 sm:gap-2">
-            <Link
-              href="/dashboard"
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-                pathname === "/dashboard"
-                  ? "bg-slate-900 text-white"
-                  : "text-slate-700 hover:bg-slate-100"
-              }`}
-            >
-              <LayoutDashboard className="h-4 w-4" />
-              <span className="hidden sm:inline">Dashboard</span>
-            </Link>
-            <Link
-              href="/settings"
-              title="Settings"
-              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium transition ${
-                pathname === "/settings"
-                  ? "bg-slate-900 text-white"
-                  : "text-slate-700 hover:bg-slate-100"
-              }`}
-            >
-              <Settings className="h-4 w-4" />
-              <span className="hidden md:inline">Settings</span>
-            </Link>
+            {canAccessWorkspace && (
+              <>
+                <Link
+                  href="/dashboard"
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                    pathname === "/dashboard"
+                      ? "bg-slate-900 text-white"
+                      : "text-slate-700 hover:bg-slate-100"
+                  }`}
+                >
+                  <LayoutDashboard className="h-4 w-4" />
+                  <span className="hidden sm:inline">Dashboard</span>
+                </Link>
+                <Link
+                  href="/settings"
+                  title="Settings"
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium transition ${
+                    pathname === "/settings"
+                      ? "bg-slate-900 text-white"
+                      : "text-slate-700 hover:bg-slate-100"
+                  }`}
+                >
+                  <Settings className="h-4 w-4" />
+                  <span className="hidden md:inline">Settings</span>
+                </Link>
+              </>
+            )}
             <Link
               href="/about"
               title="About & Legal"
@@ -84,22 +101,50 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span className="hidden md:inline">About</span>
             </Link>
             <Link
-              href="/invoices/new"
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-                pathname === "/invoices/new"
-                  ? "bg-emerald-700 text-white"
-                  : "bg-emerald-600 text-white hover:bg-emerald-700"
+              href="/login"
+              title={
+                user
+                  ? user.isAnonymous
+                    ? "Anonymous Judge Session"
+                    : user.email ?? "Account"
+                  : "Sign In"
+              }
+              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium transition ${
+                pathname === "/login"
+                  ? "bg-slate-900 text-white"
+                  : user
+                    ? "border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                    : canAccessWorkspace
+                      ? "text-slate-700 hover:bg-slate-100"
+                      : "bg-emerald-600 px-3 text-white hover:bg-emerald-700"
               }`}
             >
-              <FilePlus2 className="h-4 w-4" />
-              <span className="hidden sm:inline">Add Invoice</span>
-              <span className="sm:hidden">Add</span>
+              {user ? <UserCheck className="h-4 w-4" /> : <LogIn className="h-4 w-4" />}
+              <span className={canAccessWorkspace ? "hidden lg:inline" : "inline"}>
+                {user ? (user.isAnonymous ? "Judge" : "Account") : "Sign In"}
+              </span>
             </Link>
+            {canAccessWorkspace && (
+              <Link
+                href="/invoices/new"
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                  pathname === "/invoices/new"
+                    ? "bg-emerald-700 text-white"
+                    : "bg-emerald-600 text-white hover:bg-emerald-700"
+                }`}
+              >
+                <FilePlus2 className="h-4 w-4" />
+                <span className="hidden sm:inline">Add Invoice</span>
+                <span className="sm:hidden">Add</span>
+              </Link>
+            )}
           </nav>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</main>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
+        <AuthGate>{children}</AuthGate>
+      </main>
 
       <footer className="border-t border-slate-200 bg-white px-4 py-4 text-center text-xs text-slate-600">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 sm:flex-row">

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import "./globals.css";
+import { AuthProvider } from "@/components/AuthProvider";
 import { ReclaimProvider } from "@/components/ReclaimProvider";
 import { AppShell } from "@/components/AppShell";
 
@@ -32,9 +33,11 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${plexSans.variable} ${plexMono.variable}`}>
       <body className="min-h-screen bg-[#f8fafc] font-sans text-[#0f172a] antialiased">
-        <ReclaimProvider>
-          <AppShell>{children}</AppShell>
-        </ReclaimProvider>
+        <AuthProvider>
+          <ReclaimProvider>
+            <AppShell>{children}</AppShell>
+          </ReclaimProvider>
+        </AuthProvider>
       </body>
     </html>
   );

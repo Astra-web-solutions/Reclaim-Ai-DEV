@@ -1,7 +1,7 @@
 "use client";
 
-import React from "react";
-import { useRouter } from "next/navigation";
+import React, { Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowRight,
   Calculator,
@@ -11,16 +11,32 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
+import { sanitizeNextPath } from "@/lib/auth/session-config";
+import { AuthCard } from "@/components/AuthCard";
+import { useAuth } from "@/components/AuthProvider";
 import { useReclaim } from "@/components/ReclaimProvider";
+
+function LandingAuthPanel() {
+  const searchParams = useSearchParams();
+  const nextPath = sanitizeNextPath(searchParams.get("next"), "/dashboard");
+  const authRequired = searchParams.get("auth") === "required";
+
+  return (
+    <AuthCard
+      redirectTo={nextPath}
+      authRequiredNotice={authRequired}
+      title="Sign in to enter Reclaim AI"
+      subtitle="Create a free account or sign in with email & password. Judges can click the anonymous option below to load sample invoices immediately."
+    />
+  );
+}
 
 export default function LandingPage() {
   const router = useRouter();
-  const { continueAsJudge, resetDemo, state } = useReclaim();
+  const { configured, user } = useAuth();
+  const { resetDemo, state } = useReclaim();
 
-  const handleJudgeWithSamples = () => {
-    continueAsJudge(true);
-    router.push("/dashboard");
-  };
+  const canEnterApp = !configured || Boolean(user);
 
   const handleStartEmpty = () => {
     resetDemo();
@@ -28,56 +44,70 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="space-y-10 py-4 sm:py-8">
-      {/* Hero */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-10">
-        <div className="max-w-3xl space-y-5">
-          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
-            <Sparkles className="h-3.5 w-3.5" />
-            LARPATHON MVP · Pure Engine + Confirm Gate + Grounded AI
-          </div>
+    <div className="space-y-10 py-4 sm:py-6">
+      {/* Hero + Login-first entry card */}
+      <section className="grid items-start gap-6 lg:grid-cols-12">
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-9 lg:col-span-7">
+          <div className="space-y-5">
+            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
+              <Sparkles className="h-3.5 w-3.5" />
+              LARPATHON MVP · Pure Engine + Confirm Gate + Grounded AI
+            </div>
 
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-5xl">
-            Get paid what you are owed,{" "}
-            <span className="text-emerald-600">with proof.</span>
-          </h1>
+            <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-5xl">
+              Get paid what you are owed,{" "}
+              <span className="text-emerald-600">with proof.</span>
+            </h1>
 
-          <p className="text-base leading-relaxed text-slate-600 sm:text-lg">
-            Delayed-payment recovery copilot for Indian micro and small suppliers under the MSMED Act.
-            AI reads invoices and drafts follow-ups — <strong>AI never does the math.</strong> Every due date,
-            compound interest figure, and Sec 43B(h) flag is computed deterministically in whole integer paise.
-          </p>
+            <p className="text-base leading-relaxed text-slate-600">
+              Delayed-payment recovery copilot for Indian micro and small suppliers under the MSMED Act.
+              AI reads invoices and drafts follow-ups — <strong>AI never does the math.</strong> Every due date,
+              compound interest figure, and Sec 43B(h) flag is computed deterministically in whole integer paise.
+            </p>
 
-          <div className="flex flex-wrap items-center gap-3 pt-2">
-            <button
-              onClick={handleJudgeWithSamples}
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700"
-            >
-              <span>Continue as Judge &amp; Load Sample Data</span>
-              <ArrowRight className="h-4 w-4" />
-            </button>
-
-            <button
-              onClick={handleStartEmpty}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-800 transition hover:bg-slate-50"
-            >
-              <span>Start Empty (Real User Flow)</span>
-            </button>
-
-            {state.buyers.length > 0 && (
-              <button
-                onClick={() => router.push("/dashboard")}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-emerald-700 hover:underline"
-              >
-                Resume current workspace ({state.buyers.length} buyers)
-              </button>
+            {canEnterApp ? (
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <button
+                  onClick={() => router.push("/dashboard")}
+                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700"
+                >
+                  <span>
+                    {state.buyers.length > 0
+                      ? `Open Dashboard (${state.buyers.length} buyers)`
+                      : "Open Dashboard"}
+                  </span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+                <button
+                  onClick={handleStartEmpty}
+                  className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-50"
+                >
+                  Start Empty
+                </button>
+              </div>
+            ) : (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs leading-relaxed text-slate-700">
+                <strong className="text-slate-900">Protected workspace:</strong> Every account stays
+                private behind Firebase Authentication. Sign in on the right to enter the dashboard,
+                or choose <strong>Continue as Judge &amp; Load Samples</strong> for instant access.
+              </div>
             )}
-          </div>
 
-          <p className="text-xs text-slate-500">
-            Zero sign-up required. Sample data inserts <strong>raw invoice inputs only</strong> — all interest,
-            stages, and priority scores are calculated live by the engine.
-          </p>
+            <p className="text-xs text-slate-500">
+              Sample data inserts <strong>raw invoice inputs only</strong> — all interest,
+              stages, and priority scores are calculated live by the deterministic engine.
+            </p>
+          </div>
+        </div>
+
+        <div className="lg:col-span-5">
+          <Suspense
+            fallback={
+              <div className="h-80 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+            }
+          >
+            <LandingAuthPanel />
+          </Suspense>
         </div>
       </section>
 
@@ -128,7 +158,7 @@ export default function LandingPage() {
         </h2>
         <div className="mt-4 grid gap-3 text-sm sm:grid-cols-5">
           {[
-            "Click Continue as Judge to load sample invoices",
+            "Click Continue as Judge to sign in & load samples",
             "Inspect ranked priorities & Stage 0–4 dashboard",
             "Add / upload a sample PDF & confirm extracted fields",
             "Open top buyer & record a partial payment live",

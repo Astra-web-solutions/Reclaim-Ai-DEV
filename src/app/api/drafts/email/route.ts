@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireServerAuthIfConfigured } from "@/lib/firebase/admin";
 import {
   ALLOWED_PLACEHOLDERS,
   buildPlaceholderMap,
@@ -19,6 +20,13 @@ export const maxDuration = 30;
 
 export async function POST(req: Request) {
   try {
+    const authCheck = await requireServerAuthIfConfigured();
+    if (!authCheck.ok) {
+      return NextResponse.json(
+        { error: authCheck.error, message: authCheck.message },
+        { status: authCheck.status },
+      );
+    }
 
     const rawBody = await req.json();
     const parsed = EmailDraftRequestSchema.safeParse(rawBody);

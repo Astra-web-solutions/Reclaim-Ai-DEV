@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireServerAuthIfConfigured } from "@/lib/firebase/admin";
 import { generateStructuredJson } from "@/lib/llm";
 import {
   EXTRACTOR_PROMPT_VERSION,
@@ -24,6 +25,13 @@ const ALLOWED_TYPES = new Set([
 
 export async function POST(req: Request) {
   try {
+    const authCheck = await requireServerAuthIfConfigured();
+    if (!authCheck.ok) {
+      return NextResponse.json(
+        { source: "fallback", reason: authCheck.error, message: authCheck.message },
+        { status: authCheck.status },
+      );
+    }
 
     const formData = await req.formData();
     const file = formData.get("file");
