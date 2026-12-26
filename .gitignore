@@ -20,7 +20,6 @@ service-account*.json
 *.tsbuildinfo
 
 # Local-only assets, backups & agent config (NEVER commit to public repo)
-dump/
 sample data/
 GEMINI.md
 PLAN.md
