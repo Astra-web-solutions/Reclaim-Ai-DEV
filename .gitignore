@@ -18,10 +18,3 @@ service-account*.json
 .vercel/
 .gemini-reviews/
 *.tsbuildinfo
-
-# Local-only assets, backups & agent config (NEVER commit to public repo)
-sample data/
-GEMINI.md
-PLAN.md
-SUBMISSION_KIT.md
-Reclaim-AI-LARPATHON-Blueprint.pdf
